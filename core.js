@@ -44,7 +44,8 @@ function defaults() {
       confirm: 'مرحباً {name}، تم تأكيد حجزك في {salon}.\nالموعد: {date} الساعة {time}\nالخدمات: {services}\nالمبلغ: {price}\nرقم الحجز: {code}\nنتشرف بزيارتك.',
       reminder: 'تذكير من {salon}: موعدك {date} الساعة {time}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
       cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time} (رقم الحجز {code}). للحجز من جديد تواصل معنا.',
-      advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.'
+      advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.',
+      freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}. إذا تحب تحضر بهذا الوقت أخبرنا، وإذا ما يناسبك فموعدك الأصلي يبقى كما هو.'
     }
   };
 }
@@ -94,6 +95,39 @@ function seed() {
 
 /* ---------- محرك المواعيد ---------- */
 const S = () => BB.DB.settings;
+
+/* ---------- التنبيهات: صوت + إشعار الجهاز ---------- */
+const NOTI = BB.notify = {
+  supported: () => 'Notification' in window,
+  perm: () => (NOTI.supported() ? Notification.permission : 'unsupported'),
+  soundOn: () => { try { return localStorage.getItem('bb_snd') !== '0'; } catch (e) { return true; } },
+  setSound: v => { try { localStorage.setItem('bb_snd', v ? '1' : '0'); } catch (e) {} },
+  unlock() { try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = NOTI.ctx || (NOTI.ctx = new C()); if (c.state === 'suspended') c.resume(); } catch (e) {} },
+  beep() {
+    try {
+      NOTI.unlock(); const c = NOTI.ctx; if (!c) return; const t = c.currentTime;
+      [[880, 0], [1175, .2], [1568, .4]].forEach(([f, o]) => { const os = c.createOscillator(), g = c.createGain(); os.type = 'sine'; os.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t + o); g.gain.exponentialRampToValueAtTime(.4, t + o + .02); g.gain.exponentialRampToValueAtTime(.0001, t + o + .32);
+        os.connect(g); g.connect(c.destination); os.start(t + o); os.stop(t + o + .35); });
+    } catch (e) {}
+  },
+  async show(title, body, tag) {
+    if (NOTI.soundOn()) NOTI.beep();
+    try {
+      if (NOTI.perm() === 'granted' && document.hidden) {
+        const o = { body, tag, icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar', vibrate: [200, 100, 200], renotify: !!tag };
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (reg) reg.showNotification(title, o); else new Notification(title, o);
+      }
+    } catch (e) {}
+  },
+  async ask() { try { if (NOTI.supported() && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) {} NOTI.beep(); return NOTI.perm(); }
+};
+document.addEventListener('pointerdown', () => NOTI.unlock(), { once: true });
+try { if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); BB.installEv = e; try { if (BB.render && !document.querySelector('.modal-wrap')) BB.render(true); } catch (x) {} });
+window.addEventListener('appinstalled', () => { BB.installEv = null; try { BB.render(true); } catch (x) {} });
+
 const SINGLE = true; /* حلاق واحد: مصطفى */
 const allBarbers = () => BB.DB.barbers.filter(b => !b.deleted);
 const activeBarbers = () => allBarbers().filter(b => b.active);
@@ -247,6 +281,7 @@ function navHTML() {
   try { document.title = S().name + ' · ' + (admin ? 'الإدارة' : 'حجز موعد'); } catch (e) {}
   return `<div class="brand"><span class="logo" aria-hidden="true"></span><span class="t">${esc(S().name)}</span></div>
   <div class="seg" role="tablist" aria-label="الواجهة"><button role="tab" data-act="mode" data-v="book" class="${!admin ? 'on' : ''}">حجز موعد</button><button role="tab" data-act="mode" data-v="admin" class="${admin ? 'on' : ''}">الإدارة</button></div>
+  ${BB.installEv ? `<button class="btn sm accent" data-act="install">تثبيت التطبيق</button>` : ''}
   ${admin && adminOK ? `<button class="btn sm" data-act="logout">خروج</button>` : ''}
   <button class="icon-btn" data-act="theme" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">${ICO.moon}</button>`;
 }
@@ -337,6 +372,7 @@ function viewDone() {
   <p class="muted" style="margin:6px 0 16px">${b.status === 'confirmed' ? 'بانتظارك في الموعد المحدد.' : 'سيتواصل معك الصالون لتأكيد الموعد.'}</p>
   <div class="ticket" style="text-align:start"><div class="muted small" style="text-align:center">رقم الحجز</div><div class="code">${esc(b.code)}</div>
   <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
+  ${BB.net && BB.net.fb && NOTI.perm() === 'default' ? `<div class="banner" style="margin:14px 0 0"><span>فعّل التنبيهات لنخبرك إذا تغيّر موعدك.</span><button class="btn sm" data-act="enablenotify">تفعيل التنبيهات</button></div>` : ''}
   <p class="hint" style="margin-top:12px">احتفظ برقم الحجز. للإلغاء أو الاطلاع على حجوزاتك ادخل «حجوزاتي» بنفس رقم الموبايل.</p>
   <div class="row" style="justify-content:center;margin-top:14px">${wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">أرسل التفاصيل للصالون واتساب</a>` : ''}<button class="btn" data-act="newbook">حجز موعد آخر</button></div></div>`;
 }
@@ -409,6 +445,10 @@ const A = BB.A = {
     if (r) toast('تم تسجيل الحجز'); render();
   },
   newbook: () => { BB.resetBook(); render(); },
+  install: () => { const e = BB.installEv; if (!e) return; e.prompt(); e.userChoice.finally(() => { BB.installEv = null; render(true); }); },
+  enablenotify: () => NOTI.ask().then(p => { toast(p === 'granted' ? 'تم تفعيل التنبيهات' : p === 'denied' ? 'التنبيهات محظورة، فعّلها من إعدادات المتصفح' : p === 'unsupported' ? 'جهازك لا يدعم الإشعارات، سنستخدم الصوت فقط' : 'لم يتم التفعيل', p !== 'granted' && p !== 'unsupported'); render(true); }),
+  testsound: () => { NOTI.beep(); },
+  togglesnd: t => { NOTI.setSound(t.checked); if (t.checked) NOTI.beep(); },
   cancelmine: t => ask('هل تريد إلغاء هذا الحجز؟', 'نعم، إلغاء الحجز', () => {
     if (BB.net) { BB.net.cancelMine(t.dataset.id, book.mine.phone).then(() => { toast('تم إلغاء الحجز'); return BB.net.mine(book.mine.phone); }).then(l => { book.mine.list = l; render(true); }).catch(e => toast(e.message, true)); return; }
     const b = BB.DB.bookings.find(x => x.id === t.dataset.id); if (b) { b.status = 'cancelled'; save(); toast('تم إلغاء الحجز'); render(true); } })

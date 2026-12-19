@@ -47,11 +47,13 @@ if (!M) {
   function commit() {
     const D = B.DB = build();
     if (B.isAdmin()) {
+      const oldSnap = snapBk;
       snapBk = new Map(D.bookings.map(b => [b.id, JSON.stringify(b)])); snapCfg = cfgOf(D); snapCust = JSON.stringify(D.customers);
       const ids = new Set(D.bookings.map(b => b.id));
       if (prevIds) {
         const fresh = D.bookings.filter(b => !prevIds.has(b.id) && b.source === 'online' && b.date >= today());
-        fresh.slice(0, 3).forEach(b => B.toast('حجز جديد: ' + b.name + ' · ' + B.fmtD(b.date) + ' ' + B.m2h(b.start)));
+        fresh.slice(0, 3).forEach(b => { B.toast('حجز جديد: ' + b.name + ' · ' + B.fmtD(b.date) + ' ' + B.m2h(b.start)); B.notify.show('حجز جديد', b.name + ' · ' + B.fmtD(b.date) + ' الساعة ' + B.m2h(b.start), b.id); });
+        D.bookings.forEach(b => { const o = oldSnap.get(b.id); if (o && b.status === 'cancelled' && JSON.parse(o).status !== 'cancelled' && b.date >= today()) { B.toast('ألغى الزبون حجزه: ' + b.name, true); B.notify.show('إلغاء حجز', b.name + ' · ' + B.fmtD(b.date) + ' ' + B.m2h(b.start), 'c' + b.id); } });
         if (fresh.length) document.title = '(' + fresh.length + ') حجز جديد';
       }
       prevIds = ids;
@@ -79,7 +81,7 @@ if (!M) {
   }
   function detach() { unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = []; }
   function attach() {
-    detach(); const adm = B.isAdmin(); attachDay = today(); parts.bk = new Map();
+    detach(); const adm = B.isAdmin(); attachDay = today(); parts.bk = new Map(); watchMine();
     unsubs.push(fs.onSnapshot(D_('config', 'main'), s => { parts.cfg = s.exists() ? s.data() : null; cfgReady = true; if (!s.exists() && B.isAdmin()) seedDefaults(); refreshView(); }, fail));
     if (adm) {
       unsubs.push(fs.onSnapshot(D_('private', 'customers'), s => { parts.customers = s.exists() ? (s.data().map || {}) : {}; refreshView(); }, fail));
@@ -121,6 +123,24 @@ if (!M) {
   setInterval(() => { if (pending && !dirty && !syncing && !busyUI()) refreshView(); if (attachDay && attachDay !== today()) attach(); }, 2500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = document.title.replace(/^\(\d+\)\s*/, ''); });
 
+  /* الزبون: تنبيه عند تغيير موعده أو إلغائه أو تأكيده من الصالون */
+  const watching = new Map(), selfCancel = new Set();
+  function watchMine() {
+    if (B.isAdmin()) { watching.forEach(u => { try { u(); } catch (e) {} }); watching.clear(); return; }
+    mineIds().slice(0, 6).forEach(id => {
+      if (watching.has(id)) return; let last = null;
+      watching.set(id, fs.onSnapshot(D_('bookings', id), s => {
+        if (!s.exists()) return; const d = s.data(); const cur = { date: d.date, start: d.start, status: d.status };
+        if (last && !B.isAdmin()) {
+          const when = B.fmtD(d.date) + ' الساعة ' + B.m2h(d.start);
+          if (cur.status === 'cancelled' && last.status !== 'cancelled') { if (!selfCancel.has(id)) { B.toast('تم إلغاء موعدك. تواصل مع الصالون.', true); B.notify.show(B.S().name, 'تم إلغاء موعدك ' + when, id); } }
+          else if (cur.date !== last.date || cur.start !== last.start) { B.toast('تم تغيير موعدك إلى ' + when); B.notify.show(B.S().name, 'تم تغيير موعدك إلى ' + when, id); }
+          else if (cur.status === 'confirmed' && last.status === 'pending') { B.toast('تم تأكيد حجزك'); B.notify.show(B.S().name, 'تم تأكيد حجزك ' + when, id); }
+        }
+        last = cur;
+      }, () => {}));
+    });
+  }
   const mineIds = () => { try { return JSON.parse(localStorage.getItem('bb_mine') || '[]'); } catch (e) { return []; } };
   const saveMine = id => { try { const l = mineIds().filter(x => x !== id); l.unshift(id); localStorage.setItem('bb_mine', JSON.stringify(l.slice(0, 30))); } catch (e) {} };
   function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = new Uint8Array(8); (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(r) : r.forEach((_, i) => r[i] = Math.random() * 256); return [...r].map(x => a[x % 32]).join(''); }
@@ -170,7 +190,7 @@ if (!M) {
           tx.set(dref, { busy: [...busy, { id, start, dur, barberId: bar.id, status: bk.status }] });
           return bk;
         });
-        saveMine(id); b.result = booking; b.done = id; b.err = ''; B.toast('تم تسجيل الحجز');
+        saveMine(id); watchMine(); b.result = booking; b.done = id; b.err = ''; B.toast('تم تسجيل الحجز');
       } catch (e) {
         if (e && e.taken) { b.step = 3; b.time = null; b.lost = true; b.err = ''; }
         else b.err = 'تعذّر إتمام الحجز. تحقق من الاتصال وحاول مرة ثانية.';
@@ -183,6 +203,7 @@ if (!M) {
       return out;
     },
     async cancelMine(id, phone) {
+      selfCancel.add(id);
       await fs.runTransaction(db, async tx => {
         const bref = D_('bookings', id); const s = await tx.get(bref);
         if (!s.exists() || s.data().phone !== phone) throw new Error('الحجز غير موجود.');
