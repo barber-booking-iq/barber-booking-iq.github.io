@@ -45,7 +45,7 @@ function defaults() {
       reminder: 'تذكير من {salon}: موعدك {date} الساعة {time}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
       cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time}. للحجز من جديد تواصل معنا.',
       advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.',
-      freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}. إذا تحب تحضر بهذا الوقت أخبرنا، وإذا ما يناسبك فموعدك الأصلي يبقى كما هو.'
+      freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}.\n\n✅ للحضور الساعة {time} اضغط هنا:\n{yes}\n\n❌ لإبقاء موعدك الأصلي الساعة {orig} اضغط هنا:\n{no}'
     }
   };
 }
@@ -208,7 +208,10 @@ function waLink(phone, msg) {
   return 'https://wa.me/' + intl + '?text=' + encodeURIComponent(msg);
 }
 function fillMsg(t, b) {
-  const m = { name: b.name, date: fmtD(b.date), time: m2h(b.start), barber: b.barberName, services: b.svcs.map(s => s.name).join(' + '), price: money(b.price), code: b.code, salon: S().name };
+  const sw = S().whatsapp || S().phone;
+  const rep = txt => sw ? waLink(sw, txt) : '';
+  const m = { name: b.name, date: fmtD(b.date), time: m2h(b.start), orig: m2h(b._orig ?? b.start), barber: b.barberName, services: b.svcs.map(s => s.name).join(' + '), price: money(b.price), code: b.code, salon: S().name,
+    yes: rep(`أنا ${b.name}، أوافق وسأحضر الساعة ${m2h(b.start)}`), no: rep(`أنا ${b.name}، أبقِ موعدي الأصلي الساعة ${m2h(b._orig ?? b.start)}`) };
   return String(t).replace(/\{(\w+)\}/g, (_, k) => m[k] ?? '');
 }
 const waCust = (b, kind) => waLink(b.phone, fillMsg(S().msgs[kind], b));

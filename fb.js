@@ -41,6 +41,7 @@ if (!M) {
     if (S.whatsapp === '07701234567') set(S, 'whatsapp', '');
     if (S.address === 'بغداد، شارع الحلاقين') set(S, 'address', '');
     if (S.msgs) Object.keys(S.msgs).forEach(k => { const v = String(S.msgs[k]).replace('\nالحلاق: {barber}', '').replace(' مع {barber}.', '.').replace('\nرقم الحجز: {code}', '').replace(' (رقم الحجز {code})', ''); set(S.msgs, k, v); });
+    if (S.msgs && S.msgs.freed === 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}. إذا تحب تحضر بهذا الوقت أخبرنا، وإذا ما يناسبك فموعدك الأصلي يبقى كما هو.') set(S.msgs, 'freed', B.defaults().msgs.freed);
     const b = D.barbers[0]; if (b && b.name === 'الحلاق الأول') set(b, 'name', 'مصطفى الحلاق');
     if (ch) B.save();
   }
