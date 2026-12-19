@@ -247,3 +247,30 @@ svg.chart .bar.hi{fill:var(--accent)}
   .bk{flex-wrap:wrap}
   .bk-side{flex-direction:row;align-items:center;width:100%;justify-content:space-between}
 }
+
+/* حجوزاتي */
+.mine-h{font-size:1.35rem;margin:4px 0 14px}
+.sec-t{font-size:.95rem;color:var(--mute);font-weight:700;margin:22px 0 10px;letter-spacing:.02em}
+.bk{display:flex;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px}
+.bk-date{flex:0 0 78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px 6px;background:var(--surface2);border-inline-end:1px solid var(--line);text-align:center}
+.bk-date b{font-size:1.9rem;line-height:1;font-weight:800;color:var(--brand)}
+.bk-date small{font-size:.75rem;color:var(--mute);font-weight:600}
+.bk.up .bk-date{background:var(--brand);border-color:var(--brand)}
+.bk.up .bk-date b,.bk.up .bk-date small{color:#fff}
+.bk.up{border-color:color-mix(in srgb,var(--brand) 35%,var(--line))}
+.bk-body{flex:1;min-width:0;padding:14px 16px}
+.bk-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bk-time{font-size:1.25rem;font-weight:800}
+.bk-svc{margin-top:6px;font-weight:600}
+.bk-meta{display:flex;gap:14px;margin-top:4px;color:var(--mute);font-size:.88rem}
+.bk.past{opacity:.85}
+.bk.s-cancelled .bk-time,.bk.s-noshow .bk-time{text-decoration:line-through;color:var(--mute)}
+.loy{background:var(--surface);border:1px dashed var(--gold,#b8892b);border-radius:18px;padding:16px;margin-top:18px}
+.loy-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.loy p{margin:8px 0 0}
+.mine-empty{text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:34px 20px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.mine-empty .ico{width:54px;height:54px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;color:var(--brand)}
+.mine-empty .ico svg{width:26px;height:26px}
+.mine-empty .btn{margin-top:8px}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:bbspin .8s linear infinite}
+@keyframes bbspin{to{transform:rotate(360deg)}}

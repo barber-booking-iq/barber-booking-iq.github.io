@@ -196,17 +196,17 @@ if (!M) {
         else b.err = 'تعذّر إتمام الحجز. تحقق من الاتصال وحاول مرة ثانية.';
       }
     },
-    async mine(phone, code) {
-      const ids = new Set(mineIds()); if (code && /^[A-Za-z0-9]{4,12}$/.test(code.trim())) ids.add(code.trim().toUpperCase());
+    async mine(phone) {
+      const ids = new Set(mineIds());
       const out = [];
-      await Promise.all([...ids].map(async id => { try { const s = await fs.getDoc(D_('bookings', id)); if (s.exists() && s.data().phone === phone) { out.push(Object.assign({}, s.data(), { id: s.id })); saveMine(s.id); } } catch (e) {} }));
+      await Promise.all([...ids].map(async id => { try { const s = await fs.getDoc(D_('bookings', id)); if (s.exists() && (!phone || s.data().phone === phone)) { out.push(Object.assign({}, s.data(), { id: s.id })); saveMine(s.id); } } catch (e) {} }));
       return out;
     },
     async cancelMine(id, phone) {
       selfCancel.add(id);
       await fs.runTransaction(db, async tx => {
         const bref = D_('bookings', id); const s = await tx.get(bref);
-        if (!s.exists() || s.data().phone !== phone) throw new Error('الحجز غير موجود.');
+        if (!s.exists() || (phone && s.data().phone !== phone)) throw new Error('الحجز غير موجود.');
         const d = s.data(); if (!['pending', 'confirmed'].includes(d.status)) throw new Error('لا يمكن إلغاء هذا الحجز.');
         const at = B.parse(d.date).getTime() + d.start * 60000;
         if (at - Date.now() < B.S().cancelHours * 3600000) throw new Error('لا يمكن الإلغاء قبل الموعد بأقل من ' + B.S().cancelHours + ' ساعة. تواصل مع الصالون.');

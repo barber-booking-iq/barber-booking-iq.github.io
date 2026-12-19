@@ -373,27 +373,45 @@ function viewDone() {
   <div class="ticket" style="text-align:start"><div class="muted small" style="text-align:center">رقم الحجز</div><div class="code">${esc(b.code)}</div>
   <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
   ${BB.net && BB.net.fb && NOTI.perm() === 'default' ? `<div class="banner" style="margin:14px 0 0"><span>فعّل التنبيهات لنخبرك إذا تغيّر موعدك.</span><button class="btn sm" data-act="enablenotify">تفعيل التنبيهات</button></div>` : ''}
-  <p class="hint" style="margin-top:12px">احتفظ برقم الحجز. للإلغاء أو الاطلاع على حجوزاتك ادخل «حجوزاتي» بنفس رقم الموبايل.</p>
+  <p class="hint" style="margin-top:12px">تجد موعدك دائماً في «حجوزاتي» من هذا الجهاز، ومنها يمكنك إلغاؤه.</p>
   <div class="row" style="justify-content:center;margin-top:14px">${wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">أرسل التفاصيل للصالون واتساب</a>` : ''}<button class="btn" data-act="newbook">حجز موعد آخر</button></div></div>`;
 }
 
+function mineCard(b, now) {
+  const [lbl, cls] = ST[b.status]; const dt = parse(b.date);
+  const future = bookingTime(b) > now && ['pending', 'confirmed'].includes(b.status);
+  const can = bookingTime(b) - now >= S().cancelHours * 3600000;
+  return `<div class="bk ${future ? 'up' : 'past'} s-${b.status}">
+    <div class="bk-date"><small>${DAYS[dt.getDay()]}</small><b>${dt.getDate()}</b><small>${MONTHS[dt.getMonth()]}</small></div>
+    <div class="bk-body">
+      <div class="bk-top"><span class="bk-time">${m2h(b.start)}</span><span class="pill ${cls}">${lbl}</span></div>
+      <div class="bk-svc">${b.svcs.map(s => esc(s.name)).join(' + ')}</div>
+      <div class="bk-meta"><span>${money(b.price)}</span><span>${b.dur} دقيقة</span></div>
+      ${future ? (can ? `<button class="btn danger sm" style="margin-top:12px" data-act="cancelmine" data-id="${b.id}">إلغاء الحجز</button>` : `<p class="hint" style="margin-top:10px">الإلغاء غير متاح قبل الموعد بأقل من ${S().cancelHours} ساعة. تواصل مع الصالون.</p>`) : ''}
+    </div></div>`;
+}
 function mineList(phone) {
   const now = Date.now();
-  const list = (BB.net ? (book.mine.list || []) : BB.DB.bookings.filter(b => b.phone === phone)).slice().sort((a, b) => bookingTime(b) - bookingTime(a));
-  if (!list.length) return `<div class="card empty">لا توجد حجوزات على هذا الرقم.</div>`;
+  const list = (BB.net ? (book.mine.list || []) : BB.DB.bookings.filter(b => b.phone === phone)).slice();
+  if (!list.length) return `<div class="mine-empty"><div class="ico">${ICO.clock}</div><b>لا توجد حجوزات بعد</b><p class="muted small">حجوزاتك تظهر هنا تلقائياً بعد الحجز من هذا الجهاز.</p><button class="btn primary" data-act="btab" data-v="new">احجز موعدك</button></div>`;
+  const up = list.filter(b => bookingTime(b) > now && ['pending', 'confirmed'].includes(b.status)).sort((a, b) => bookingTime(a) - bookingTime(b));
+  const past = list.filter(b => !up.includes(b)).sort((a, b) => bookingTime(b) - bookingTime(a));
   const done = list.filter(b => b.status === 'done').length; const every = S().loyaltyEvery;
-  const loy = every > 0 ? `<div class="card"><b>برنامج الولاء</b><p class="muted small" style="margin:4px 0 8px">كل ${every} زيارات مكتملة، الزيارة التالية مجانية. زياراتك: ${done % every} من ${every}</p><div class="bar-in"><i style="width:${(done % every) / every * 100}%"></i></div></div>` : '';
-  return loy + list.map(b => {
-    const [lbl, cls] = ST[b.status]; const future = bookingTime(b) > now && ['pending', 'confirmed'].includes(b.status);
-    const can = bookingTime(b) - now >= S().cancelHours * 3600000;
-    return `<div class="card"><div class="row" style="justify-content:space-between"><b>${fmtD(b.date)} · ${m2h(b.start)}</b><span class="pill ${cls}">${lbl}</span></div>
-    <p class="muted small" style="margin-top:6px">${SINGLE ? '' : esc(b.barberName) + ' · '}${b.svcs.map(s => esc(s.name)).join(' + ')} · ${money(b.price)} · رقم ${esc(b.code)}</p>
-    ${future ? (can ? `<button class="btn danger sm" style="margin-top:10px" data-act="cancelmine" data-id="${b.id}">إلغاء الحجز</button>` : `<p class="hint" style="margin-top:8px">لا يمكن الإلغاء قبل الموعد بأقل من ${S().cancelHours} ساعة، تواصل مع الصالون.</p>`) : ''}</div>`;
-  }).join('');
+  const left = every - (done % every);
+  const loy = every > 0 ? `<div class="loy"><div class="loy-top"><b>بطاقة الولاء</b><span>${done % every} / ${every}</span></div><div class="bar-in"><i style="width:${(done % every) / every * 100}%"></i></div><p class="muted small">${left === 1 ? 'زيارتك القادمة مجانية!' : `باقي ${left} زيارات لتحصل على زيارة مجانية`}</p></div>` : '';
+  return (up.length ? `<h4 class="sec-t">مواعيدك القادمة</h4>${up.map(b => mineCard(b, now)).join('')}` : '') + loy + (past.length ? `<h4 class="sec-t">السجل</h4>${past.map(b => mineCard(b, now)).join('')}` : '');
 }
 function viewMine() {
   const m = book.mine;
-  return `<div class="card"><h3>حجوزاتي</h3><form data-form="mine" class="row" style="align-items:end"><div class="field" style="flex:1;min-width:200px"><label for="m-phone">رقم الموبايل</label><input id="m-phone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" value="${esc(m.phone)}" placeholder="07XXXXXXXXX"></div>${BB.net && BB.net.fb ? `<div class="field" style="flex:1;min-width:160px"><label for="m-code">رقم الحجز (اختياري)</label><input id="m-code" type="text" dir="ltr" style="text-align:right" placeholder="من تذكرة الحجز"></div>` : ''}<button class="btn primary" type="submit">عرض</button></form>${BB.net && BB.net.fb ? '<p class="hint" style="margin-top:8px">تظهر حجوزاتك التي تمت من هذا الجهاز تلقائياً. لحجز تم من جهاز آخر أدخل رقم الحجز.</p>' : ''}${m.err ? `<p class="err" style="margin-top:8px">${esc(m.err)}</p>` : ''}</div>${m.searched ? mineList(m.phone) : ''}`;
+  if (BB.net && BB.net.fb) {
+    if (m.loading) return '<div class="mine-empty"><div class="spin"></div><p class="muted small">جاري تحميل حجوزاتك…</p></div>';
+    return `<h3 class="mine-h">حجوزاتي</h3>${m.err ? `<p class="err">${esc(m.err)}</p>` : ''}${mineList(m.phone)}`;
+  }
+  return `<div class="card"><h3>حجوزاتي</h3><form data-form="mine" class="row" style="align-items:end"><div class="field" style="flex:1;min-width:200px"><label for="m-phone">رقم الموبايل</label><input id="m-phone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" value="${esc(m.phone)}" placeholder="07XXXXXXXXX"></div><button class="btn primary" type="submit">عرض</button></form>${m.err ? `<p class="err" style="margin-top:8px">${esc(m.err)}</p>` : ''}</div>${m.searched ? mineList(m.phone) : ''}`;
+}
+function loadMine() {
+  const m = book.mine; m.loading = true; m.err = ''; render(true);
+  BB.net.mine().then(l => { m.list = l; }).catch(() => { m.err = 'تعذّر تحميل الحجوزات. تحقق من الاتصال.'; }).finally(() => { m.loading = false; render(true); });
 }
 
 /* إرسال الحجز */
@@ -432,7 +450,7 @@ const A = BB.A = {
   close: closeModal, askyes: () => BB.runYes(),
   mode: t => { ui.mode = t.dataset.v; try { history.replaceState(null, '', '#' + (ui.mode === 'admin' ? 'admin' : 'book')); } catch (e) {} render(); },
   theme: () => { const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('bb_theme', n); } catch (e) {} },
-  btab: t => { book.tab = t.dataset.v; render(); },
+  btab: t => { book.tab = t.dataset.v; render(); if (book.tab === 'mine' && BB.net && BB.net.fb) loadMine(); },
   svc: t => { const id = t.dataset.id; book.svcs = book.svcs.includes(id) ? book.svcs.filter(x => x !== id) : [...book.svcs, id]; book.time = null; render(true); },
   barber: t => { book.barber = t.dataset.id; book.time = null; render(true); },
   date: t => { book.date = t.dataset.d; book.time = null; render(true); },
@@ -450,14 +468,14 @@ const A = BB.A = {
   testsound: () => { NOTI.beep(); },
   togglesnd: t => { NOTI.setSound(t.checked); if (t.checked) NOTI.beep(); },
   cancelmine: t => ask('هل تريد إلغاء هذا الحجز؟', 'نعم، إلغاء الحجز', () => {
-    if (BB.net) { BB.net.cancelMine(t.dataset.id, book.mine.phone).then(() => { toast('تم إلغاء الحجز'); return BB.net.mine(book.mine.phone); }).then(l => { book.mine.list = l; render(true); }).catch(e => toast(e.message, true)); return; }
+    if (BB.net) { const bk = (book.mine.list || []).find(x => x.id === t.dataset.id); BB.net.cancelMine(t.dataset.id, bk && bk.phone).then(() => { toast('تم إلغاء الحجز'); loadMine(); }).catch(e => toast(e.message, true)); return; }
     const b = BB.DB.bookings.find(x => x.id === t.dataset.id); if (b) { b.status = 'cancelled'; save(); toast('تم إلغاء الحجز'); render(true); } })
 };
 const F = BB.F = {
   mine: () => {
     const p = normPhone($('#m-phone').value); const m = book.mine; m.phone = p; m.err = '';
     if (!validPhone(p)) { m.err = 'رقم الموبايل غير صحيح.'; m.searched = false; render(true); }
-    else if (BB.net) BB.net.mine(p, $('#m-code') ? $('#m-code').value : '').then(l => { m.list = l; m.searched = true; render(true); }).catch(e => { m.err = e.message; m.searched = false; render(true); });
+    else if (BB.net) BB.net.mine(p).then(l => { m.list = l; m.searched = true; render(true); }).catch(e => { m.err = e.message; m.searched = false; render(true); });
     else { m.searched = true; render(true); }
   }
 };
