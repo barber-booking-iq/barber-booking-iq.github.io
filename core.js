@@ -41,9 +41,9 @@ function defaults() {
     slot: 30, buffer: 5, smart: true, horizon: 14, minNotice: 60, cancelHours: 2, autoConfirm: true, maxActive: 3, loyaltyEvery: 10,
     closedDates: [], pin: '1234',
     msgs: {
-      confirm: 'مرحباً {name}، تم تأكيد حجزك في {salon}.\nالموعد: {date} الساعة {time}\nالخدمات: {services}\nالمبلغ: {price}\nرقم الحجز: {code}\nنتشرف بزيارتك.',
+      confirm: 'مرحباً {name}، تم تأكيد حجزك في {salon}.\nالموعد: {date} الساعة {time}\nالخدمات: {services}\nالمبلغ: {price}\nنتشرف بزيارتك.',
       reminder: 'تذكير من {salon}: موعدك {date} الساعة {time}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
-      cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time} (رقم الحجز {code}). للحجز من جديد تواصل معنا.',
+      cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time}. للحجز من جديد تواصل معنا.',
       advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.',
       freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}. إذا تحب تحضر بهذا الوقت أخبرنا، وإذا ما يناسبك فموعدك الأصلي يبقى كما هو.'
     }
@@ -367,10 +367,10 @@ function stepInfo() {
 
 function viewDone() {
   const b = book.result || BB.DB.bookings.find(x => x.id === book.done); if (!b) { book.done = null; return viewWizard(); }
-  const wa = !BB.net && S().whatsapp ? waLink(S().whatsapp, `مرحباً، أنا ${b.name}. حجزت موعداً رقم ${b.code}: ${fmtD(b.date)} الساعة ${m2h(b.start)}.`) : '';
+  const wa = !BB.net && S().whatsapp ? waLink(S().whatsapp, `مرحباً، أنا ${b.name}. حجزت موعداً: ${fmtD(b.date)} الساعة ${m2h(b.start)}.`) : '';
   return `<div class="card" style="text-align:center"><div class="check-ico">✓</div><h2>${b.status === 'confirmed' ? 'تم تأكيد حجزك' : 'تم استلام طلب الحجز'}</h2>
   <p class="muted" style="margin:6px 0 16px">${b.status === 'confirmed' ? 'بانتظارك في الموعد المحدد.' : 'سيتواصل معك الصالون لتأكيد الموعد.'}</p>
-  <div class="ticket" style="text-align:start"><div class="muted small" style="text-align:center">رقم الحجز</div><div class="code">${esc(b.code)}</div>
+  <div class="ticket" style="text-align:start">
   <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
   ${BB.net && BB.net.fb && NOTI.perm() === 'default' ? `<div class="banner" style="margin:14px 0 0"><span>فعّل التنبيهات لنخبرك إذا تغيّر موعدك.</span><button class="btn sm" data-act="enablenotify">تفعيل التنبيهات</button></div>` : ''}
   <p class="hint" style="margin-top:12px">تجد موعدك دائماً في «حجوزاتي» من هذا الجهاز، ومنها يمكنك إلغاؤه.</p>

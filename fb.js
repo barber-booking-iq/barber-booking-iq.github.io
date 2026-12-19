@@ -40,7 +40,7 @@ if (!M) {
     if (S.phone === '07701234567') set(S, 'phone', '');
     if (S.whatsapp === '07701234567') set(S, 'whatsapp', '');
     if (S.address === 'بغداد، شارع الحلاقين') set(S, 'address', '');
-    if (S.msgs) Object.keys(S.msgs).forEach(k => { const v = String(S.msgs[k]).replace('\nالحلاق: {barber}', '').replace(' مع {barber}.', '.'); set(S.msgs, k, v); });
+    if (S.msgs) Object.keys(S.msgs).forEach(k => { const v = String(S.msgs[k]).replace('\nالحلاق: {barber}', '').replace(' مع {barber}.', '.').replace('\nرقم الحجز: {code}', '').replace(' (رقم الحجز {code})', ''); set(S.msgs, k, v); });
     const b = D.barbers[0]; if (b && b.name === 'الحلاق الأول') set(b, 'name', 'مصطفى الحلاق');
     if (ch) B.save();
   }
