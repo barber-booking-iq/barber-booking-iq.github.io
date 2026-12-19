@@ -351,11 +351,13 @@ A.newsvc = () => svcForm(null);
 A.editsvc = t => svcForm(svcOf(t.dataset.id));
 function svcForm(s) {
   const x = s || { id: '', name: '', cat: '', dur: 30, price: 0, active: true };
+  const gv = s ? B.grpOf(s) : '';
   const cats = [...new Set(allServices().map(v => v.cat).filter(Boolean))];
   modal(s ? 'تعديل خدمة' : 'خدمة جديدة', `<input type="hidden" id="f-id" value="${x.id}">
   <div class="field"><label for="f-name">اسم الخدمة</label><input id="f-name" type="text" value="${esc(x.name)}"></div>
   <div class="field"><label for="f-cat">التصنيف</label><input id="f-cat" type="text" list="cat-list" value="${esc(x.cat)}" placeholder="مثال: الشعر، اللحية، باقات"><datalist id="cat-list">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
   <div class="grid2"><div class="field"><label for="f-dur">المدة (دقيقة)</label><input id="f-dur" type="number" min="5" step="5" value="${x.dur}"></div><div class="field"><label for="f-price">السعر (${esc(S().currency)})</label><input id="f-price" type="number" min="0" step="250" value="${x.price}"></div></div>
+  <div class="field"><label for="f-grp">مجموعة الاختيار الواحد (اختياري)</label><input id="f-grp" type="text" value="${esc(gv)}" placeholder="مثال: حلاقة"><small class="muted">الخدمات التي لها نفس اسم المجموعة لا يستطيع الزبون اختيار أكثر من واحدة منها. اتركها فارغة للسماح بالجمع.</small></div>
   <label class="check"><input type="checkbox" id="f-active" ${x.active ? 'checked' : ''}> فعّالة وتظهر للزبائن</label><p class="err" id="f-err" role="alert"></p>`,
   `<button class="btn primary" data-act="savesvc">حفظ</button><button class="btn" data-act="close">إلغاء</button>`);
 }
@@ -363,7 +365,7 @@ A.savesvc = () => {
   const err = m => { $('#f-err').textContent = m; };
   const name = $('#f-name').value.trim(); const dur = +$('#f-dur').value; const price = +$('#f-price').value;
   if (name.length < 2) return err('اكتب اسم الخدمة.'); if (!(dur >= 5)) return err('المدة غير صحيحة.'); if (!(price >= 0) || $('#f-price').value === '') return err('السعر غير صحيح.');
-  const data = { name, cat: $('#f-cat').value.trim(), dur, price, active: $('#f-active').checked }; const id = $('#f-id').value;
+  const data = { name, cat: $('#f-cat').value.trim(), grp: $('#f-grp').value.trim(), dur, price, active: $('#f-active').checked }; const id = $('#f-id').value;
   if (id) Object.assign(svcOf(id), data); else B.DB.services.push({ id: uid(), ...data });
   save(); closeModal(); toast('تم الحفظ'); rerender();
 };

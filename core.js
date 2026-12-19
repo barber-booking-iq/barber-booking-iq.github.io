@@ -260,6 +260,8 @@ BB.resetBook = () => { BB.book = book = freshBook(); };
 
 /* ---------- واجهة الزبون ---------- */
 const totalDur = () => sumD(selSvcs());
+const grpOf = s => (s.grp !== undefined ? s.grp : /^حلاقة/.test(s.name || '') ? 'حلاقة' : '') || '';
+BB.grpOf = grpOf;
 const selSvcs = () => book.svcs.map(id => allServices().find(s => s.id === id)).filter(Boolean);
 
 function availFor(date) {
@@ -372,8 +374,7 @@ function viewDone() {
   return `<div class="card" style="text-align:center"><div class="check-ico">✓</div><h2>${b.status === 'confirmed' ? 'تم تأكيد حجزك' : 'تم استلام طلب الحجز'}</h2>
   <p class="muted" style="margin:6px 0 16px">${b.status === 'confirmed' ? 'بانتظارك في الموعد المحدد.' : 'سيتواصل معك الصالون لتأكيد الموعد.'}</p>
   <div class="ticket" style="text-align:start">
-  <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
-  ${BB.net && BB.net.fb && NOTI.perm() === 'default' ? `<div class="banner" style="margin:14px 0 0"><span>فعّل التنبيهات لنخبرك إذا تغيّر موعدك.</span><button class="btn sm" data-act="enablenotify">تفعيل التنبيهات</button></div>` : ''}
+  <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd class="when"><span>${DAYS[parse(b.date).getDay()]}</span><span>${parse(b.date).getDate()} ${MONTHS[parse(b.date).getMonth()]} ${parse(b.date).getFullYear()}</span><b>الساعة ${m2h(b.start)}</b></dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
   <p class="hint" style="margin-top:12px">تجد موعدك دائماً في «حجوزاتي» من هذا الجهاز، ومنها يمكنك إلغاؤه.</p>
   <div class="row" style="justify-content:center;margin-top:14px">${wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">أرسل التفاصيل للصالون واتساب</a>` : ''}<button class="btn" data-act="newbook">حجز موعد آخر</button></div></div>`;
 }
@@ -452,13 +453,24 @@ const A = BB.A = {
   mode: t => { ui.mode = t.dataset.v; try { history.replaceState(null, '', '#' + (ui.mode === 'admin' ? 'admin' : 'book')); } catch (e) {} render(); },
   theme: () => { const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'); const n = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('bb_theme', n); } catch (e) {} },
   btab: t => { book.tab = t.dataset.v; render(); if (book.tab === 'mine' && BB.net && BB.net.fb) loadMine(); },
-  svc: t => { const id = t.dataset.id; book.svcs = book.svcs.includes(id) ? book.svcs.filter(x => x !== id) : [...book.svcs, id]; book.time = null; render(true); },
+  svc: t => {
+    const id = t.dataset.id;
+    if (book.svcs.includes(id)) book.svcs = book.svcs.filter(x => x !== id);
+    else {
+      const me = allServices().find(x => x.id === id); const g = me ? grpOf(me) : '';
+      const drop = g ? book.svcs.filter(x => { const o = allServices().find(v => v.id === x); return o && grpOf(o) === g; }) : [];
+      book.svcs = [...book.svcs.filter(x => !drop.includes(x)), id];
+      if (drop.length) toast('تم استبدال الخيار السابق، يمكنك اختيار نوع حلاقة واحد فقط');
+    }
+    book.time = null; render(true);
+  },
   barber: t => { book.barber = t.dataset.id; book.time = null; render(true); },
   date: t => { book.date = t.dataset.d; book.time = null; render(true); },
   time: t => { book.time = +t.dataset.m; book.lost = false; render(true); },
   wback: () => { book.step = Math.max(1, book.step - 1); if (SINGLE && book.step === 2) book.step = 1; book.err = ''; render(); },
   wnext: () => {
     if (book.step < 4) { book.step++; if (SINGLE && book.step === 2) book.step = 3; book.err = ''; render(); return; }
+    if (BB.net && BB.net.fb && NOTI.perm() === 'default') NOTI.ask();
     const r = submitBooking();
     if (r && r.then) { book.busy = true; render(true); r.then(() => { book.busy = false; render(); }); return; }
     if (r) toast('تم تسجيل الحجز'); render();
