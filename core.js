@@ -249,7 +249,8 @@ Object.assign(BB, { toast, modal, closeModal, ask, copyText });
 BB.runYes = () => { closeModal(); const f = pendingYes; pendingYes = null; f && f(); };
 
 /* ---------- حالة الواجهة ---------- */
-const ui = BB.ui = { mode: location.hash === '#admin' ? 'admin' : 'book', tab: 'home', day: today(), bf: { range: 'today', date: today(), status: 'all', barber: 'all', q: '' }, cq: '', rr: '30' };
+const ROLE = window.BB_ROLE || '';
+const ui = BB.ui = { mode: ROLE === 'admin' ? 'admin' : ROLE === 'customer' ? 'book' : location.hash === '#admin' ? 'admin' : 'book', tab: 'home', day: today(), bf: { range: 'today', date: today(), status: 'all', barber: 'all', q: '' }, cq: '', rr: '30' };
 let adminOK = false; try { adminOK = sessionStorage.getItem('bb_admin') === '1'; } catch (e) {}
 BB.isAdmin = () => adminOK;
 BB.setAdmin = v => { adminOK = v; try { sessionStorage.setItem('bb_admin', v ? '1' : '0'); } catch (e) {} };
@@ -280,7 +281,7 @@ function navHTML() {
   const admin = ui.mode === 'admin';
   try { document.title = S().name + ' · ' + (admin ? 'الإدارة' : 'حجز موعد'); } catch (e) {}
   return `<div class="brand"><span class="logo" aria-hidden="true"></span><span class="t">${esc(S().name)}</span></div>
-  <div class="seg" role="tablist" aria-label="الواجهة"><button role="tab" data-act="mode" data-v="book" class="${!admin ? 'on' : ''}">حجز موعد</button><button role="tab" data-act="mode" data-v="admin" class="${admin ? 'on' : ''}">الإدارة</button></div>
+  ${ROLE ? (admin ? '<span class="role-tag">لوحة الإدارة</span>' : '') : `<div class="seg" role="tablist" aria-label="الواجهة"><button role="tab" data-act="mode" data-v="book" class="${!admin ? 'on' : ''}">حجز موعد</button><button role="tab" data-act="mode" data-v="admin" class="${admin ? 'on' : ''}">الإدارة</button></div>`}
   ${BB.installEv ? `<button class="btn sm accent" data-act="install">تثبيت التطبيق</button>` : ''}
   ${admin && adminOK ? `<button class="btn sm" data-act="logout">خروج</button>` : ''}
   <button class="icon-btn" data-act="theme" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">${ICO.moon}</button>`;
@@ -490,6 +491,6 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); const fn = F[f.dataset.form]; fn && fn(f); });
 document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.bk; if (k) book[k] = e.target.value; });
-window.addEventListener('hashchange', () => { ui.mode = location.hash === '#admin' ? 'admin' : 'book'; render(); });
+window.addEventListener('hashchange', () => { if (ROLE) return; ui.mode = location.hash === '#admin' ? 'admin' : 'book'; render(); });
 BB.viewBook = viewBook;
 })();
