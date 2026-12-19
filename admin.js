@@ -8,7 +8,7 @@ const save = () => B.save();
 const find = id => B.DB.bookings.find(b => b.id === id);
 const sumB = l => l.reduce((a, b) => a + (+b.price || 0), 0);
 const rerender = () => B.render(true);
-const TABS = [['home', 'الرئيسية'], ['bookings', 'الحجوزات'], ['day', 'الجدول اليومي'], ['barbers', 'الحلاقين'], ['services', 'الخدمات'], ['customers', 'الزبائن'], ['reports', 'التقارير'], ['settings', 'الإعدادات']];
+const TABS = [['home', 'الرئيسية'], ['bookings', 'الحجوزات'], ['day', 'الجدول اليومي'], ['barbers', 'الحلاقين'], ['services', 'الخدمات'], ['customers', 'الزبائن'], ['reports', 'التقارير'], ['settings', 'الإعدادات']].filter(t => !(B.SINGLE && t[0] === 'barbers'));
 const pill = st => `<span class="pill ${ST[st][1]}">${ST[st][0]}</span>`;
 const days7 = d => DAYS.map((n, i) => `<span class="${d[i] ? 'on' : ''}">${n}</span>`).join('');
 
@@ -78,7 +78,7 @@ function tHome() {
     <div class="card"><h3>مواعيد اليوم القادمة</h3>${upcoming.length ? upcoming.map(b => row(b, true)).join('') : '<div class="empty">لا توجد مواعيد متبقية اليوم.</div>'}</div>
     <div class="card"><h3>غداً (${fmtD(tm)}): ${tmr.length} حجز</h3>${tmr.length ? tmr.map(b => `<div class="bk" role="button" tabindex="0" data-act="open" data-id="${b.id}" style="--c:${esc(colorOf(b.barberId))}"><div class="bk-time"><b>${m2h(b.start)}</b></div><div class="bk-main"><b>${esc(b.name)}</b><small>${esc(b.barberName)} · ${b.svcs.map(s => esc(s.name)).join(' + ')}</small></div><a class="btn sm" href="${waCust(b, 'reminder')}" target="_blank" rel="noopener">تذكير واتساب</a></div>`).join('') : '<div class="empty">لا توجد حجوزات غداً.</div>'}</div></div>
   <div class="stack"><div class="card"><h3>طلبات تحتاج تأكيد</h3>${pend.length ? pend.slice(0, 8).map(b => `<div class="bk" role="button" tabindex="0" data-act="open" data-id="${b.id}" style="--c:${esc(colorOf(b.barberId))}"><div class="bk-main"><b>${esc(b.name)}</b><small>${fmtD(b.date)} · ${m2h(b.start)} · ${esc(b.barberName)}</small></div><button class="btn sm primary" data-act="st" data-id="${b.id}" data-v="confirmed">تأكيد</button></div>`).join('') : '<div class="empty">لا توجد طلبات معلّقة.</div>'}</div>
-  <div class="card"><h3>انشغال الحلاقين اليوم</h3>${load}</div></div></div>`;
+  <div class="card"><h3>${B.SINGLE ? 'انشغال اليوم' : 'انشغال الحلاقين اليوم'}</h3>${load}</div></div></div>`;
 }
 
 /* ---------- الحجوزات ---------- */
@@ -90,7 +90,7 @@ function tBookings() {
   <div class="filters" style="margin-top:14px">
   ${f.range === 'date' ? `<div class="field"><label for="bf-date">التاريخ</label><input id="bf-date" type="date" data-bf="date" value="${f.date}"></div>` : ''}
   <div class="field"><label for="bf-status">الحالة</label><select id="bf-status" data-bf="status"><option value="all">كل الحالات</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
-  <div class="field"><label for="bf-barber">الحلاق</label><select id="bf-barber" data-bf="barber"><option value="all">كل الحلاقين</option>${allBarbers().map(b => `<option value="${b.id}" ${f.barber === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+  ${B.SINGLE ? '' : `<div class="field"><label for="bf-barber">الحلاق</label><select id="bf-barber" data-bf="barber"><option value="all">كل الحلاقين</option>${allBarbers().map(b => `<option value="${b.id}" ${f.barber === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>`}
   <div class="field" style="flex:2"><label for="bf-q">بحث</label><input id="bf-q" type="text" data-bf="q" value="${esc(f.q)}" placeholder="اسم، رقم موبايل، رقم حجز"></div></div>
   <div id="bk-list"></div>`;
 }
@@ -182,7 +182,7 @@ function bookingForm(bk, pre = {}) {
   modal(bk ? 'تعديل الحجز' : 'حجز جديد', `<input type="hidden" id="f-id" value="${bk ? bk.id : ''}">
   <div class="grid2"><div class="field"><label for="f-date">التاريخ</label><input id="f-date" type="date" value="${d}"></div>
   <div class="field"><label for="f-time">الوقت</label><input id="f-time" type="time" step="${S().slot * 60}" value="${m2t(start)}"></div>
-  <div class="field"><label for="f-barber">الحلاق</label><select id="f-barber">${barbs.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+  <div class="field" ${B.SINGLE ? 'style="display:none"' : ''}><label for="f-barber">الحلاق</label><select id="f-barber">${barbs.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
   <div class="field"><label for="f-status">الحالة</label><select id="f-status">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${(bk ? bk.status : 'confirmed') === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div></div>
   <div class="field"><span class="lbl">الخدمات</span><div class="svc-pick" id="f-svcs">${list.map(s => `<label><input type="checkbox" value="${esc(s.id)}" data-price="${s.price}" data-dur="${s.dur}" ${chosen.includes(s.id) ? 'checked' : ''}><span>${esc(s.name)} <span class="muted small">· ${s.dur}د · ${Number(s.price).toLocaleString('en-US')}</span></span></label>`).join('')}</div></div>
   <div class="grid2"><div class="field"><label for="f-dur">المدة (دقيقة)</label><input id="f-dur" type="number" min="5" step="5" value="${bk ? bk.dur : sumD(selected) || ''}"></div>
@@ -447,7 +447,7 @@ function tReports() {
   <div class="seg" style="flex-wrap:wrap;margin-bottom:16px">${RR.map(([k, l]) => `<button data-act="rr" data-v="${k}" class="${ui.rr === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="tiles"><div class="tile"><small>الإيراد المحقق</small><b>${money(rev)}</b></div><div class="tile"><small>الحجوزات (بدون الملغاة)</small><b>${live.length}</b></div><div class="tile"><small>المكتملة</small><b>${done.length}</b></div><div class="tile"><small>متوسط الفاتورة</small><b>${money(Math.round(avg))}</b></div><div class="tile"><small>نسبة عدم الحضور</small><b>${nsr.toFixed(1)}%</b></div><div class="tile"><small>زبائن جدد</small><b>${newC}</b></div></div>
   <div class="card"><h3>الإيراد ${bk.length && diffDays(from, to) + 1 > 45 ? (diffDays(from, to) + 1 <= 200 ? '(أسبوعياً)' : '(شهرياً)') : '(يومياً)'}</h3>${barChart(series)}</div>
-  <div class="two"><div class="card"><h3>إيراد كل حلاق</h3>${hbars(byB, r => money(r.v) + ' · ' + r.n)}</div><div class="card"><h3>أكثر الخدمات إيراداً</h3>${hbars(bySv, r => money(r.v) + ' · ' + r.n)}</div></div>
+  ${B.SINGLE ? `<div class="card"><h3>أكثر الخدمات إيراداً</h3>${hbars(bySv, r => money(r.v) + ' · ' + r.n)}</div>` : `<div class="two"><div class="card"><h3>إيراد كل حلاق</h3>${hbars(byB, r => money(r.v) + ' · ' + r.n)}</div><div class="card"><h3>أكثر الخدمات إيراداً</h3>${hbars(bySv, r => money(r.v) + ' · ' + r.n)}</div></div>`}
   <div class="two"><div class="card"><h3>الحجوزات حسب اليوم</h3>${hbars(wd, r => r.v)}</div><div class="card"><h3>أوقات الذروة</h3>${hk.length ? `<div class="heat">${hk.map(h => `<div style="--p:${Math.round(hrs[h] / hmax * 70)}"><b>${hrs[h]}</b>${m2h(h * 60)}</div>`).join('')}</div>` : '<div class="empty">لا توجد بيانات.</div>'}</div></div>
   <div class="card"><h3>أفضل الزبائن</h3>${hbars(topC, r => money(r.v) + ' · ' + r.n + ' زيارة')}</div>`;
 }
@@ -463,6 +463,7 @@ function tSettings() {
   const s = S();
   return `<div class="sec-h"><h3>الإعدادات</h3><span class="muted small">تُحفظ التغييرات تلقائياً</span></div>
   <div class="card"><h3>معلومات الصالون</h3><div class="grid2">${fld('اسم الصالون', 'name')}${fld('الشعار النصي', 'tagline')}${fld('رقم الهاتف', 'phone', 'tel', { ltr: 1 })}${fld('رقم واتساب (للتواصل)', 'whatsapp', 'tel', { ltr: 1, hint: 'يظهر للزبائن وتُرسل له تفاصيل الحجز.' })}${fld('العنوان', 'address')}${fld('رمز العملة', 'currency')}</div></div>
+  ${B.SINGLE ? `<div class="card"><h3>دوام مصطفى</h3><p class="hint" style="margin-bottom:10px">الاستراحة، أيام الإجازة، وأوقات الدوام الخاصة بك (إن اختلفت عن ساعات الصالون).</p><button class="btn primary" data-act="editbarber" data-id="${((activeBarbers()[0] || allBarbers()[0]) || {}).id || ''}">تعديل الدوام والاستراحة</button></div>` : ''}
   <div class="card"><h3>ساعات العمل</h3><div class="stack">${s.hours.map((h, i) => `<div class="row"><label class="check" style="width:130px"><input type="checkbox" data-path="hours.${i}.open" data-type="bool" ${h.open ? 'checked' : ''}> ${DAYS[i]}</label><input type="time" data-path="hours.${i}.from" data-type="text" value="${h.from}" style="width:auto" aria-label="من ${DAYS[i]}"><span class="muted">إلى</span><input type="time" data-path="hours.${i}.to" data-type="text" value="${h.to}" style="width:auto" aria-label="إلى ${DAYS[i]}"></div>`).join('')}</div></div>
   <div class="card"><h3>قواعد الحجز</h3><div class="grid2">${sel('الفاصل بين المواعيد', 'slot', [[10, '10 دقائق'], [15, '15 دقيقة'], [20, '20 دقيقة'], [30, '30 دقيقة'], [60, 'ساعة']])}${fld('وقت تنظيف بين الزبائن (دقيقة)', 'buffer', 'number', { min: 0, hint: 'يُضاف بعد كل حجز قبل الذي يليه.' })}${fld('الحجز مسموح قبل (أيام)', 'horizon', 'number', { min: 1, hint: 'كم يوماً قدّام يستطيع الزبون الحجز.' })}${fld('أقل مدة قبل الموعد (دقيقة)', 'minNotice', 'number', { min: 0, hint: 'لا يحجز الزبون موعداً أقرب من هذه المدة.' })}${fld('الإلغاء مسموح قبل (ساعة)', 'cancelHours', 'number', { min: 0 })}${fld('أقصى حجوزات قادمة لكل رقم', 'maxActive', 'number', { min: 1, hint: 'يمنع الحجز العشوائي المتكرر.' })}${fld('الزيارة المجانية كل (زيارة)', 'loyaltyEvery', 'number', { min: 0, hint: '0 لإيقاف برنامج الولاء.' })}</div>${chk('ترتيب ذكي للمواعيد: تبدأ الأوقات المعروضة بعد نهاية آخر حجز مباشرة، وتُخفى الأوقات التي تترك فراغاً أقصر من أقصر خدمة', 'smart')}${chk('تأكيد الحجوزات الإلكترونية تلقائياً (بدون موافقتي)', 'autoConfirm')}</div>
   <div class="card"><h3>العطل وأيام الإغلاق</h3><div class="row"><input id="cl-date" type="date" style="width:auto"><input id="cl-reason" type="text" placeholder="السبب (اختياري)" style="flex:1;min-width:140px"><button class="btn primary" data-act="addclosed">إضافة</button></div><div class="row" style="gap:6px;margin-top:12px">${s.closedDates.slice().sort((a, b) => a.date.localeCompare(b.date)).map(c => `<span class="chip">${fmtD(c.date)}${c.reason ? ' · ' + esc(c.reason) : ''}<button data-act="delclosed" data-d="${c.date}" aria-label="حذف">×</button></span>`).join('') || '<span class="muted small">لا توجد عطل مسجلة.</span>'}</div></div>

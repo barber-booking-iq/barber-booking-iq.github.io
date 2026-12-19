@@ -35,14 +35,14 @@ BB.storageOK = () => storageOK;
 
 function defaults() {
   return {
-    name: 'صالون الأصالة', tagline: 'حلاقة رجالية، عناية بالشعر واللحية', phone: '07701234567', whatsapp: '07701234567',
-    address: 'بغداد، شارع الحلاقين', currency: 'د.ع',
+    name: 'مصطفى الحلاق', tagline: 'حلاقة رجالية · عناية بالشعر واللحية', phone: '', whatsapp: '',
+    address: '', currency: 'د.ع',
     hours: [0, 1, 2, 3, 4, 5, 6].map(d => ({ open: true, from: d === 5 ? '14:00' : '10:00', to: '22:00' })),
     slot: 30, buffer: 5, smart: true, horizon: 14, minNotice: 60, cancelHours: 2, autoConfirm: true, maxActive: 3, loyaltyEvery: 10,
     closedDates: [], pin: '1234',
     msgs: {
-      confirm: 'مرحباً {name}، تم تأكيد حجزك في {salon}.\nالموعد: {date} الساعة {time}\nالحلاق: {barber}\nالخدمات: {services}\nالمبلغ: {price}\nرقم الحجز: {code}\nنتشرف بزيارتك.',
-      reminder: 'تذكير من {salon}: موعدك {date} الساعة {time} مع {barber}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
+      confirm: 'مرحباً {name}، تم تأكيد حجزك في {salon}.\nالموعد: {date} الساعة {time}\nالخدمات: {services}\nالمبلغ: {price}\nرقم الحجز: {code}\nنتشرف بزيارتك.',
+      reminder: 'تذكير من {salon}: موعدك {date} الساعة {time}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
       cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time} (رقم الحجز {code}). للحجز من جديد تواصل معنا.',
       advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.'
     }
@@ -63,9 +63,7 @@ function seed() {
     { id: 's7', name: 'حلاقة عريس', cat: 'باقات', dur: 120, price: 50000, active: true }
   ];
   D.barbers = [
-    { id: 'b1', name: 'أبو علي', title: 'معلّم الصالون', color: COLORS[0], active: true, days: [1, 1, 1, 1, 1, 1, 1].map(Boolean), start: '', end: '', bfrom: '15:00', bto: '16:00', off: [] },
-    { id: 'b2', name: 'حسين', title: 'قصّات عصرية وتدريج', color: COLORS[1], active: true, days: [1, 1, 1, 1, 1, 1, 1].map(Boolean), start: '', end: '', bfrom: '', bto: '', off: [] },
-    { id: 'b3', name: 'مصطفى', title: 'لحى وعناية', color: COLORS[2], active: true, days: [1, 1, 1, 1, 1, 1, 0].map(Boolean), start: '12:00', end: '', bfrom: '', bto: '', off: [] }
+    { id: 'b1', name: 'مصطفى الحلاق', title: 'حلاقة رجالية', color: COLORS[0], active: true, days: [1, 1, 1, 1, 1, 1, 1].map(Boolean), start: '', end: '', bfrom: '15:00', bto: '16:00', off: [] }
   ];
   BB.DB = D;
   const R = rng(7);
@@ -96,6 +94,7 @@ function seed() {
 
 /* ---------- محرك المواعيد ---------- */
 const S = () => BB.DB.settings;
+const SINGLE = true; /* حلاق واحد: مصطفى */
 const allBarbers = () => BB.DB.barbers.filter(b => !b.deleted);
 const activeBarbers = () => allBarbers().filter(b => b.active);
 const allServices = () => BB.DB.services.filter(s => !s.deleted);
@@ -187,7 +186,7 @@ function createBooking(o) {
 }
 
 BB.seed = seed;
-Object.assign(BB, { S, allBarbers, activeBarbers, allServices, activeServices, salonWindow, barberWindow, clash, slotOK, slotsFor, inBreak, bookingsOn, sumP, sumD, money, bookingTime, custInfo, barberOf, colorOf, normPhone, validPhone, waLink, fillMsg, waCust, createBooking, genCode, isClosedDate, defaults });
+Object.assign(BB, { SINGLE, S, allBarbers, activeBarbers, allServices, activeServices, salonWindow, barberWindow, clash, slotOK, slotsFor, inBreak, bookingsOn, sumP, sumD, money, bookingTime, custInfo, barberOf, colorOf, normPhone, validPhone, waLink, fillMsg, waCust, createBooking, genCode, isClosedDate, defaults });
 
 /* ---------- واجهة: مودال وتنبيه ---------- */
 function toast(msg, bad) {
@@ -245,19 +244,29 @@ function pickBarber(date, time) {
 
 function navHTML() {
   const admin = ui.mode === 'admin';
+  try { document.title = S().name + ' · ' + (admin ? 'الإدارة' : 'حجز موعد'); } catch (e) {}
   return `<div class="brand"><span class="logo" aria-hidden="true"></span><span class="t">${esc(S().name)}</span></div>
   <div class="seg" role="tablist" aria-label="الواجهة"><button role="tab" data-act="mode" data-v="book" class="${!admin ? 'on' : ''}">حجز موعد</button><button role="tab" data-act="mode" data-v="admin" class="${admin ? 'on' : ''}">الإدارة</button></div>
   ${admin && adminOK ? `<button class="btn sm" data-act="logout">خروج</button>` : ''}
-  <button class="icon-btn" data-act="theme" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">◐</button>`;
+  <button class="icon-btn" data-act="theme" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">${ICO.moon}</button>`;
 }
 
+const ICO = {
+  phone: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+BB.ICO = ICO;
 function heroHTML() {
   const s = S(); const w = salonWindow(today());
   const wa = s.whatsapp ? waLink(s.whatsapp, 'مرحباً، عندي استفسار بخصوص الحجز') : '';
-  return `<section class="hero"><div class="container narrow"><h1>${esc(s.name)}</h1><p>${esc(s.tagline)}</p>
+  const tel = s.phone ? 'tel:' + String(s.phone).replace(/[^\d+]/g, '') : '';
+  return `<section class="hero"><div class="container narrow"><span class="eyebrow">حلاقة رجالية</span><h1>${esc(s.name)}</h1><p>${esc(s.tagline)}</p>
   <div class="meta"><span class="open"><i class="dot ${w ? '' : 'off'}"></i>${w ? 'مفتوح اليوم ' + m2h(w[0]) + ' – ' + m2h(w[1]) : 'مغلق اليوم'}</span>
-  ${s.address ? `<span>${esc(s.address)}</span>` : ''}${s.phone ? `<span class="num">${esc(s.phone)}</span>` : ''}
-  ${wa ? `<a href="${wa}" target="_blank" rel="noopener">واتساب</a>` : ''}</div></div></section>`;
+  ${s.address ? `<span class="loc">${ICO.pin}${esc(s.address)}</span>` : ''}</div>
+  ${tel || wa ? `<div class="cta">${tel ? `<a class="hbtn" href="${tel}">${ICO.phone}اتصل بنا</a>` : ''}${wa ? `<a class="hbtn" href="${wa}" target="_blank" rel="noopener">${ICO.chat}واتساب</a>` : ''}</div>` : ''}</div></section>`;
 }
 
 function viewBook() {
@@ -267,8 +276,8 @@ function viewBook() {
 }
 
 function viewWizard() {
-  const labels = ['الخدمات', 'الحلاق', 'الموعد', 'بياناتك'];
-  const steps = `<ol class="steps">${labels.map((l, i) => `<li class="${book.step === i + 1 ? 'on' : book.step > i + 1 ? 'done' : ''}">${i + 1}. ${l}</li>`).join('')}</ol>`;
+  const labels = SINGLE ? [[1, 'الخدمات'], [3, 'الموعد'], [4, 'بياناتك']] : [[1, 'الخدمات'], [2, 'الحلاق'], [3, 'الموعد'], [4, 'بياناتك']];
+  const steps = `<ol class="steps">${labels.map(([k, l], i) => `<li class="${book.step === k ? 'on' : book.step > k ? 'done' : ''}"><i>${book.step > k ? '✓' : i + 1}</i><span>${l}</span></li>`).join('')}</ol>`;
   const sel = selSvcs(); const dur = sumD(sel), price = sumP(sel);
   const body = [stepSvcs, stepBarber, stepTime, stepInfo][book.step - 1]();
   let can = book.step === 1 ? sel.length > 0 : book.step === 2 ? true : book.step === 3 ? !!(book.date && book.time) : true;
@@ -318,16 +327,16 @@ function stepInfo() {
   <div class="field"><label for="c-phone">رقم الموبايل</label><input id="c-phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right" value="${esc(book.phone)}" data-bk="phone" placeholder="07XXXXXXXXX"><span class="hint">نرسل لك التأكيد والتذكير على هذا الرقم.</span></div>
   <div class="field"><label for="c-notes">ملاحظات (اختياري)</label><textarea id="c-notes" data-bk="notes" placeholder="مثال: تدريج رقم 1 من الجوانب">${esc(book.notes)}</textarea></div>
   ${book.err ? `<p class="err" role="alert">${esc(book.err)}</p>` : ''}</div></div>
-  <div class="card"><h3>ملخص الحجز</h3><dl class="kv"><dt>الموعد</dt><dd>${fmtD(book.date)} الساعة ${m2h(book.time)}</dd><dt>الحلاق</dt><dd>${esc(b ? b.name : '')}</dd><dt>الخدمات</dt><dd>${sel.map(s => esc(s.name)).join(' + ')}</dd><dt>المدة</dt><dd>${sumD(sel)} دقيقة</dd><dt>المبلغ</dt><dd>${money(sumP(sel))} <span class="muted small">(الدفع في الصالون)</span></dd></dl></div>`;
+  <div class="card"><h3>ملخص الحجز</h3><dl class="kv"><dt>الموعد</dt><dd>${fmtD(book.date)} الساعة ${m2h(book.time)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b ? b.name : '')}</dd>`}<dt>الخدمات</dt><dd>${sel.map(s => esc(s.name)).join(' + ')}</dd><dt>المدة</dt><dd>${sumD(sel)} دقيقة</dd><dt>المبلغ</dt><dd>${money(sumP(sel))} <span class="muted small">(الدفع في الصالون)</span></dd></dl></div>`;
 }
 
 function viewDone() {
   const b = book.result || BB.DB.bookings.find(x => x.id === book.done); if (!b) { book.done = null; return viewWizard(); }
-  const wa = !BB.net && S().whatsapp ? waLink(S().whatsapp, `مرحباً، أنا ${b.name}. حجزت موعداً رقم ${b.code}: ${fmtD(b.date)} الساعة ${m2h(b.start)} مع ${b.barberName}.`) : '';
+  const wa = !BB.net && S().whatsapp ? waLink(S().whatsapp, `مرحباً، أنا ${b.name}. حجزت موعداً رقم ${b.code}: ${fmtD(b.date)} الساعة ${m2h(b.start)}.`) : '';
   return `<div class="card" style="text-align:center"><div class="check-ico">✓</div><h2>${b.status === 'confirmed' ? 'تم تأكيد حجزك' : 'تم استلام طلب الحجز'}</h2>
   <p class="muted" style="margin:6px 0 16px">${b.status === 'confirmed' ? 'بانتظارك في الموعد المحدد.' : 'سيتواصل معك الصالون لتأكيد الموعد.'}</p>
   <div class="ticket" style="text-align:start"><div class="muted small" style="text-align:center">رقم الحجز</div><div class="code">${esc(b.code)}</div>
-  <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd><dt>الحلاق</dt><dd>${esc(b.barberName)}</dd><dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
+  <dl class="kv"><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموعد</dt><dd>${fmtD(b.date)} الساعة ${m2h(b.start)}</dd>${SINGLE ? '' : `<dt>الحلاق</dt><dd>${esc(b.barberName)}</dd>`}<dt>الخدمات</dt><dd>${b.svcs.map(s => esc(s.name)).join(' + ')}</dd><dt>المبلغ</dt><dd>${money(b.price)}</dd>${S().address ? `<dt>العنوان</dt><dd>${esc(S().address)}</dd>` : ''}</dl></div>
   <p class="hint" style="margin-top:12px">احتفظ برقم الحجز. للإلغاء أو الاطلاع على حجوزاتك ادخل «حجوزاتي» بنفس رقم الموبايل.</p>
   <div class="row" style="justify-content:center;margin-top:14px">${wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">أرسل التفاصيل للصالون واتساب</a>` : ''}<button class="btn" data-act="newbook">حجز موعد آخر</button></div></div>`;
 }
@@ -342,7 +351,7 @@ function mineList(phone) {
     const [lbl, cls] = ST[b.status]; const future = bookingTime(b) > now && ['pending', 'confirmed'].includes(b.status);
     const can = bookingTime(b) - now >= S().cancelHours * 3600000;
     return `<div class="card"><div class="row" style="justify-content:space-between"><b>${fmtD(b.date)} · ${m2h(b.start)}</b><span class="pill ${cls}">${lbl}</span></div>
-    <p class="muted small" style="margin-top:6px">${esc(b.barberName)} · ${b.svcs.map(s => esc(s.name)).join(' + ')} · ${money(b.price)} · رقم ${esc(b.code)}</p>
+    <p class="muted small" style="margin-top:6px">${SINGLE ? '' : esc(b.barberName) + ' · '}${b.svcs.map(s => esc(s.name)).join(' + ')} · ${money(b.price)} · رقم ${esc(b.code)}</p>
     ${future ? (can ? `<button class="btn danger sm" style="margin-top:10px" data-act="cancelmine" data-id="${b.id}">إلغاء الحجز</button>` : `<p class="hint" style="margin-top:8px">لا يمكن الإلغاء قبل الموعد بأقل من ${S().cancelHours} ساعة، تواصل مع الصالون.</p>`) : ''}</div>`;
   }).join('');
 }
@@ -392,9 +401,9 @@ const A = BB.A = {
   barber: t => { book.barber = t.dataset.id; book.time = null; render(true); },
   date: t => { book.date = t.dataset.d; book.time = null; render(true); },
   time: t => { book.time = +t.dataset.m; book.lost = false; render(true); },
-  wback: () => { book.step = Math.max(1, book.step - 1); book.err = ''; render(); },
+  wback: () => { book.step = Math.max(1, book.step - 1); if (SINGLE && book.step === 2) book.step = 1; book.err = ''; render(); },
   wnext: () => {
-    if (book.step < 4) { book.step++; book.err = ''; render(); return; }
+    if (book.step < 4) { book.step++; if (SINGLE && book.step === 2) book.step = 3; book.err = ''; render(); return; }
     const r = submitBooking();
     if (r && r.then) { book.busy = true; render(true); r.then(() => { book.busy = false; render(); }); return; }
     if (r) toast('تم تسجيل الحجز'); render();

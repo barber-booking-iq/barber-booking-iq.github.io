@@ -30,6 +30,20 @@ if (!M) {
     S.msgs = Object.assign({}, B.defaults().msgs, S.msgs); delete S.pin;
     return { v: 1, settings: S, barbers: c.barbers || [], services: c.services || [], customers: parts.customers, bookings: [...parts.bk.values(), ...parts.hist.values()] };
   }
+  let migrated = false;
+  /* ترحيل مرة واحدة: تحويل البيانات الأولية القديمة إلى مصطفى الحلاق وحذف الأرقام التجريبية */
+  function migrate() {
+    if (migrated || !B.isAdmin() || !parts.cfg) return; migrated = true;
+    const D = B.DB, S = D.settings; let ch = false; const set = (o, k, v) => { if (o[k] !== v) { o[k] = v; ch = true; } };
+    if (S.name === 'صالون الأصالة') set(S, 'name', 'مصطفى الحلاق');
+    if (S.tagline === 'حلاقة رجالية، عناية بالشعر واللحية') set(S, 'tagline', 'حلاقة رجالية · عناية بالشعر واللحية');
+    if (S.phone === '07701234567') set(S, 'phone', '');
+    if (S.whatsapp === '07701234567') set(S, 'whatsapp', '');
+    if (S.address === 'بغداد، شارع الحلاقين') set(S, 'address', '');
+    if (S.msgs) Object.keys(S.msgs).forEach(k => { const v = String(S.msgs[k]).replace('\nالحلاق: {barber}', '').replace(' مع {barber}.', '.'); set(S.msgs, k, v); });
+    const b = D.barbers[0]; if (b && b.name === 'الحلاق الأول') set(b, 'name', 'مصطفى الحلاق');
+    if (ch) B.save();
+  }
   function commit() {
     const D = B.DB = build();
     if (B.isAdmin()) {
@@ -41,6 +55,7 @@ if (!M) {
         if (fresh.length) document.title = '(' + fresh.length + ') حجز جديد';
       }
       prevIds = ids;
+      migrate();
     }
   }
   function busyUI() {
@@ -58,7 +73,7 @@ if (!M) {
     const S = B.defaults(); delete S.pin;
     await fs.setDoc(D_('config', 'main'), {
       settings: S,
-      barbers: [{ id: 'b1', name: 'الحلاق الأول', title: 'حلاقة رجالية', color: '#c62f2f', active: true, days: [true, true, true, true, true, true, true], start: '', end: '', bfrom: '', bto: '', off: [] }],
+      barbers: [{ id: 'b1', name: 'مصطفى الحلاق', title: 'حلاقة رجالية', color: '#c62f2f', active: true, days: [true, true, true, true, true, true, true], start: '', end: '', bfrom: '', bto: '', off: [] }],
       services: [{ id: 's1', name: 'حلاقة شعر', cat: 'الشعر', dur: 30, price: 8000, active: true }, { id: 's2', name: 'حلاقة أطفال', cat: 'الشعر', dur: 20, price: 6000, active: true }, { id: 's3', name: 'تحديد لحية', cat: 'اللحية', dur: 15, price: 5000, active: true }, { id: 's4', name: 'حلاقة شعر + لحية', cat: 'باقات', dur: 45, price: 12000, active: true }]
     }).catch(fail);
   }
