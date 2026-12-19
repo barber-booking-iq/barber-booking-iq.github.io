@@ -41,6 +41,7 @@ if (!M) {
     if (S.whatsapp === '07701234567') set(S, 'whatsapp', '');
     if (S.address === 'بغداد، شارع الحلاقين') set(S, 'address', '');
     if (S.msgs) Object.keys(S.msgs).forEach(k => { const v = String(S.msgs[k]).replace('\nالحلاق: {barber}', '').replace(' مع {barber}.', '.').replace('\nرقم الحجز: {code}', '').replace(' (رقم الحجز {code})', ''); set(S.msgs, k, v); });
+    if (S.msgs && typeof S.msgs.freed === 'string' && S.msgs.freed.includes('{yes}') && /[✅❌]/.test(S.msgs.freed)) set(S.msgs, 'freed', B.defaults().msgs.freed);
     if (S.msgs && S.msgs.freed === 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}. إذا تحب تحضر بهذا الوقت أخبرنا، وإذا ما يناسبك فموعدك الأصلي يبقى كما هو.') set(S.msgs, 'freed', B.defaults().msgs.freed);
     const b = D.barbers[0]; if (b && b.name === 'الحلاق الأول') set(b, 'name', 'مصطفى الحلاق');
     if (ch) B.save();
@@ -86,6 +87,12 @@ if (!M) {
     unsubs.push(fs.onSnapshot(D_('config', 'main'), s => { parts.cfg = s.exists() ? s.data() : null; cfgReady = true; if (!s.exists() && B.isAdmin()) seedDefaults(); refreshView(); }, fail));
     if (adm) {
       unsubs.push(fs.onSnapshot(D_('private', 'customers'), s => { parts.customers = s.exists() ? (s.data().map || {}) : {}; refreshView(); }, fail));
+      let offerPrev = null;
+      unsubs.push(fs.onSnapshot(fs.collection(db, 'offers'), qs => {
+        const cur = new Map(); qs.docs.forEach(d => cur.set(d.id, d.data()));
+        if (offerPrev) cur.forEach((o, id) => { const p = offerPrev.get(id); if (o.used && !(p && p.used)) { const t = o.res === 'yes' ? o.name + ' وافق على الحضور الساعة ' + B.m2h(o.to) : o.name + ' فضّل إبقاء موعده الأصلي'; B.toast(t); B.notify.show('رد على عرض الموعد', t, 'o' + id); } });
+        offerPrev = cur;
+      }, () => {}));
       unsubs.push(fs.onSnapshot(fs.query(fs.collection(db, 'bookings'), fs.where('date', '>=', winStart())), qs => { parts.bk = new Map(); qs.docs.forEach(d => parts.bk.set(d.id, Object.assign({}, d.data(), { id: d.id }))); refreshView(); }, fail));
     } else {
       const a = today();
@@ -202,6 +209,9 @@ if (!M) {
       const out = [];
       await Promise.all([...ids].map(async id => { try { const s = await fs.getDoc(D_('bookings', id)); if (s.exists() && (!phone || s.data().phone === phone)) { out.push(Object.assign({}, s.data(), { id: s.id })); saveMine(s.id); } } catch (e) {} }));
       return out;
+    },
+    async makeOffer(b, to) {
+      try { await fs.setDoc(D_('offers', b.id), { bid: b.id, name: b.name, date: b.date, orig: b.start, to, dur: b.dur, barberId: b.barberId, st: b.status, used: false, exp: Math.min(Date.now() + 2 * 3600000, B.parse(b.date).getTime() + b.start * 60000) }); return true; } catch (e) { return false; }
     },
     async cancelMine(id, phone) {
       selfCancel.add(id);

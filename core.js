@@ -45,7 +45,7 @@ function defaults() {
       reminder: 'تذكير من {salon}: موعدك {date} الساعة {time}. بانتظارك. للتغيير أو الإلغاء يرجى التواصل معنا.',
       cancel: 'عزيزي {name}، تم إلغاء موعدك بتاريخ {date} الساعة {time}. للحجز من جديد تواصل معنا.',
       advance: 'مرحباً {name}، تقدّم موعدك في {salon}. موعدك الجديد الساعة {time}. تقدر تحضر من الآن.',
-      freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}.\n\n✅ للحضور الساعة {time} اضغط هنا:\n{yes}\n\n❌ لإبقاء موعدك الأصلي الساعة {orig} اضغط هنا:\n{no}'
+      freed: 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}.\n\nللحضور الساعة {time} اضغط هنا:\n{yes}\n\nلإبقاء موعدك الأصلي الساعة {orig} اضغط هنا:\n{no}'
     }
   };
 }
@@ -208,10 +208,11 @@ function waLink(phone, msg) {
   return 'https://wa.me/' + intl + '?text=' + encodeURIComponent(msg);
 }
 function fillMsg(t, b) {
-  const sw = S().whatsapp || S().phone;
-  const rep = txt => sw ? waLink(sw, txt) : '';
+  const sw = normPhone(S().whatsapp || S().phone || '');
+  const base = new URL('r.html', location.href).href; const online = !!(BB.net && BB.net.fb);
+  const rep = (a, t) => online ? base + '?b=' + b.id + '&a=' + a : validPhone(sw) ? base + '?a=' + a + '&t=' + t + '&w=' + sw : '';
   const m = { name: b.name, date: fmtD(b.date), time: m2h(b.start), orig: m2h(b._orig ?? b.start), barber: b.barberName, services: b.svcs.map(s => s.name).join(' + '), price: money(b.price), code: b.code, salon: S().name,
-    yes: rep(`أنا ${b.name}، أوافق وسأحضر الساعة ${m2h(b.start)}`), no: rep(`أنا ${b.name}، أبقِ موعدي الأصلي الساعة ${m2h(b._orig ?? b.start)}`) };
+    yes: rep('y', b.start), no: rep('n', b._orig ?? b.start) };
   return String(t).replace(/\{(\w+)\}/g, (_, k) => m[k] ?? '');
 }
 const waCust = (b, kind) => waLink(b.phone, fillMsg(S().msgs[kind], b));

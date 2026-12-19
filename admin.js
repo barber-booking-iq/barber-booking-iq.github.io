@@ -150,11 +150,12 @@ function suggestFreed(b) {
   if (!next) return;
   const to = Math.ceil(Math.max(n, b.start) / 5) * 5;
   if (to > next.start - 10) return;
-  const hasWa = !!(S().whatsapp || S().phone);
+  const hasWa = !!(B.net && B.net.fb) || B.validPhone(B.normPhone(S().whatsapp || S().phone || ''));
+  if (B.net && B.net.makeOffer) B.net.makeOffer(next, to);
   let tpl = S().msgs.freed || 'مرحباً {name}، تحرر موعد مبكر في {salon} الساعة {time}.';
-  if (!hasWa) tpl = tpl.replace(/\n*[✅❌][^\n]*\n\{(yes|no)\}/g, '');
+  if (!hasWa) tpl = tpl.replace(/\n*[^\n]*اضغط هنا:\n\{(yes|no)\}/g, '');
   const msg = B.fillMsg(tpl, Object.assign({}, next, { start: to, _orig: next.start }));
-  modal('عرض موعد أبكر على الزبون التالي؟', `<p><b>${esc(b.name)}</b> لم يحضر. الزبون التالي هو <b>${esc(next.name)}</b>، موعده ${m2h(next.start)}.</p><p>تقدر ترسل له رسالة واتساب أن الوقت <b>${m2h(to)}</b> متاح إذا أراد الحضور الآن، وموعده الأصلي يبقى كما هو حتى يردّ عليك. وإذا اتفقتم، اضغط «تقديم موعده».</p>`,
+  modal('عرض موعد أبكر على الزبون التالي؟', `<p><b>${esc(b.name)}</b> لم يحضر. الزبون التالي هو <b>${esc(next.name)}</b>، موعده ${m2h(next.start)}.</p><p>تقدر ترسل له رسالة واتساب أن الوقت <b>${m2h(to)}</b> متاح. ${B.net && B.net.fb ? 'إذا ضغط الزبون «للحضور» في الرسالة يتغيّر موعده تلقائياً داخل التطبيق وتصلك إشعار، وإذا لم يردّ يبقى موعده الأصلي.' : 'موعده الأصلي يبقى كما هو حتى يردّ عليك. وإذا اتفقتم، اضغط «تقديم موعده».'}</p>`,
     `<a class="btn primary" href="${waLink(next.phone, msg)}" target="_blank" rel="noopener">أرسل له واتساب</a><button class="btn" data-act="advance" data-id="${next.id}" data-to="${to}">تقديم موعده إلى ${m2h(to)}</button><button class="btn" data-act="close">لا شكراً</button>`, { nofocus: true });
 }
 A.advance = t => {

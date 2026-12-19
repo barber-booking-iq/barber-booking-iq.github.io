@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>مصطفى الحلاق</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f2ee;color:#142039;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;text-align:center;padding:24px}
+@media (prefers-color-scheme:dark){body{background:#0c1220;color:#eef1f8}.c{background:#151d31!important;border-color:#26324d!important}.b2{background:#1e2a45!important;color:#eef1f8!important;border-color:#33436a!important}}
+.c{max-width:380px;width:100%;background:#fff;border:1px solid #e3dfd6;border-radius:20px;padding:28px 22px;box-shadow:0 8px 30px rgba(20,32,57,.08)}
+h1{font-size:1.25rem;margin:0 0 10px}
+p{margin:0 0 18px;color:#6b7280;line-height:1.8}
+.t{font-size:2rem;font-weight:800;color:#96660f;margin:4px 0 12px}
+button,a.b{display:block;width:100%;box-sizing:border-box;border:0;text-decoration:none;font:inherit;font-weight:700;padding:14px;border-radius:14px;font-size:1.05rem;cursor:pointer;margin-top:10px}
+.b1{background:#142039;color:#fff}
+.b2{background:#fff;color:#142039;border:1px solid #d6d1c4}
+button[disabled]{opacity:.6}
+.ok{color:#1c7c4d}.err{color:#b3261e}
+</style>
+</head>
+<body>
+<div class="c" id="c"><h1>جاري التحميل…</h1></div>
+<script src="firebase-config.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  window.__q = { b: q.get('b'), a: q.get('a'), t: parseInt(q.get('t'), 10), w: q.get('w') || '' };
+})();
+</script>
+<script type="module">
+const c = document.getElementById('c'), Q = window.__q, cfg = window.FIREBASE_CONFIG;
+const m2h = t => { const h = Math.floor(t / 60), m = t % 60; return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h >= 12 ? 'م' : 'ص'); };
+const show = (h, p, cls, extra) => { c.innerHTML = '<h1 class="' + (cls || '') + '">' + h + '</h1>' + (p ? '<p>' + p + '</p>' : '') + (extra || ''); };
+
+/* الطريقة القديمة: فتح واتساب برسالة جاهزة (للنسخة غير المرتبطة بقاعدة بيانات) */
+function legacy() {
+  const { a, t, w } = Q;
+  if (!/^07\d{9}$/.test(w) || (a !== 'y' && a !== 'n') || !(t >= 0 && t < 1440)) return show('رابط غير صالح', 'تواصل مع الصالون مباشرة.', 'err');
+  const msg = a === 'y' ? 'أوافق وسأحضر الساعة ' + m2h(t) : 'أبقِ موعدي الأصلي الساعة ' + m2h(t);
+  const url = 'https://wa.me/964' + w.slice(1) + '?text=' + encodeURIComponent(msg);
+  show(a === 'y' ? 'تأكيد الحضور الساعة ' + m2h(t) : 'إبقاء الموعد الأصلي الساعة ' + m2h(t), 'إذا لم يفتح واتساب تلقائياً اضغط الزر.', '', '<a class="b b1" href="' + url + '">فتح واتساب وإرسال الرد</a>');
+  setTimeout(() => location.replace(url), 400);
+}
+
+if (!Q.b) legacy();
+else (async () => {
+  try {
+    const V = '10.14.1', base = 'https://www.gstatic.com/firebasejs/' + V + '/';
+    const [A, F] = window.__FB_MOCK ? [window.__FB_MOCK, window.__FB_MOCK] : await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]);
+    const db = F.getFirestore(A.initializeApp(cfg));
+    const O = () => F.doc(db, 'offers', Q.b);
+    const snap = await F.getDoc(O());
+    if (!snap.exists()) return show('الرابط غير صالح', 'هذا العرض غير موجود. تواصل مع الصالون.', 'err');
+    const o = snap.data();
+    if (o.used) return show('تم الرد على هذا العرض', 'شكراً لك.');
+    if (Date.now() > o.exp) return show('انتهى هذا العرض', 'موعدك الأصلي الساعة ' + m2h(o.orig) + ' كما هو.');
+    const yesFirst = Q.a !== 'n';
+    const yes = '<button class="b1" id="y">نعم، سأحضر الساعة ' + m2h(o.to) + '</button>';
+    const no = '<button class="b2" id="n">لا، أبقِ موعدي الأصلي الساعة ' + m2h(o.orig) + '</button>';
+    c.innerHTML = '<h1>مرحباً ' + (o.name || '').replace(/</g, '') + '</h1><p>تحرر موعد مبكر عند مصطفى الحلاق.</p><div class="t">' + m2h(o.to) + '</div><p>هل تريد الحضور في هذا الوقت بدل موعدك الساعة ' + m2h(o.orig) + '؟</p>' + (yesFirst ? yes + no : no + yes) + '<p id="m" class="err" style="margin-top:14px"></p>';
+    const lock = v => c.querySelectorAll('button').forEach(b => b.disabled = v);
+    const fail = e => { lock(false); document.getElementById('m').textContent = e && e.userMsg ? e.userMsg : 'تعذّر تنفيذ الطلب. تحقق من الاتصال وحاول مرة ثانية، أو تواصل مع الصالون.'; };
+    document.getElementById('n').onclick = async () => {
+      lock(true);
+      try { await F.updateDoc(O(), { used: true, res: 'no' }); show('تم', 'موعدك الأصلي الساعة ' + m2h(o.orig) + ' كما هو. بانتظارك.', 'ok'); } catch (e) { fail(e); }
+    };
+    document.getElementById('y').onclick = async () => {
+      lock(true);
+      try {
+        await F.runTransaction(db, async tx => {
+          const os = await tx.get(O()); if (!os.exists() || os.data().used) throw { userMsg: 'تم الرد على هذا العرض مسبقاً.' };
+          const bs = await tx.get(F.doc(db, 'bookings', Q.b));
+          if (!bs.exists() || !['pending', 'confirmed'].includes(bs.data().status) || bs.data().start !== o.orig) throw { userMsg: 'تغيّر موعدك. تواصل مع الصالون.' };
+          const dref = F.doc(db, 'days', o.date), ds = await tx.get(dref);
+          const busy = ds.exists() ? (ds.data().busy || []) : [];
+          const others = busy.filter(e => e.id !== Q.b);
+          if (others.some(e => (e.status === 'pending' || e.status === 'confirmed' || !e.status) && o.to < e.start + e.dur && e.start < o.to + o.dur)) throw { userMsg: 'عذراً، هذا الوقت لم يعد متاحاً. موعدك الأصلي كما هو.' };
+          tx.update(O(), { used: true, res: 'yes' });
+          tx.update(F.doc(db, 'bookings', Q.b), { start: o.to });
+          tx.update(dref, { busy: [...others, { id: Q.b, start: o.to, dur: o.dur, barberId: o.barberId, status: o.st }] });
+        });
+        show('تم تغيير موعدك', 'موعدك الجديد الساعة ' + m2h(o.to) + '. بانتظارك.', 'ok', '<a class="b b1" href="./">فتح التطبيق</a>');
+      } catch (e) { fail(e); }
+    };
+  } catch (e) { show('تعذّر التحميل', 'تأكد من الاتصال بالإنترنت وأعد المحاولة.', 'err'); }
+})();
+</script>
+</body>
+</html>
