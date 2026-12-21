@@ -36,7 +36,7 @@ button{cursor:pointer}
 
 /* top bar */
 .top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
-.pole{height:4px;background:repeating-linear-gradient(-45deg,#c62f2f 0 10px,#fff 10px 20px,#1d5cc0 20px 30px)}
+.pole{display:none}
 .bar{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:1.15rem;letter-spacing:0;margin-inline-end:auto;min-width:0}
 .brand span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
